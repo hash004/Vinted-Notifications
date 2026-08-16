@@ -240,6 +240,57 @@ def process_remove_country(country):
     return "Country removed.", db.get_allowlist()
 
 
+def process_add_ignored_seller(seller):
+    """
+    Process the addition of a seller to the ignore list.
+
+    Args:
+        seller (str): The seller's Vinted username (login) to ignore
+
+    Returns:
+        tuple: (message, seller_list)
+            - message (str): Status message
+            - seller_list (list): Current list of ignored sellers
+    """
+    # Normalise: strip whitespace and lowercase for case-insensitive matching
+    seller = seller.strip().lower()
+    seller_list = db.get_ignored_sellers()
+
+    if not seller:
+        return "Invalid seller username", seller_list
+
+    # Check if the seller is already in the ignore list
+    # If seller_list is 0, it means the ignore list is empty
+    if seller_list != 0 and seller in seller_list:
+        return f'Seller "{seller}" already in ignore list.', seller_list
+
+    # Add the seller to the ignore list
+    db.add_ignored_seller(seller)
+    return "Seller added.", db.get_ignored_sellers()
+
+
+def process_remove_ignored_seller(seller):
+    """
+    Process the removal of a seller from the ignore list.
+
+    Args:
+        seller (str): The seller's Vinted username (login) to remove
+
+    Returns:
+        tuple: (message, seller_list)
+            - message (str): Status message
+            - seller_list (list): Current list of ignored sellers
+    """
+    seller = seller.strip().lower()
+
+    if not seller:
+        return "Invalid seller username", db.get_ignored_sellers()
+
+    # Remove the seller from the ignore list
+    db.remove_ignored_seller(seller)
+    return "Seller removed.", db.get_ignored_sellers()
+
+
 def get_user_country(profile_id):
     """
     Get the country code for a Vinted user.
@@ -330,6 +381,15 @@ def clear_item_queue(items_queue, new_items_queue):
             elif db.get_allowlist() != 0 and (
                 get_user_country(item.raw_data["user"]["id"])
             ) not in (db.get_allowlist() + ["XX"]):
+                db.update_last_timestamp(query_id, item.raw_timestamp)
+                pass
+            # If there's a seller ignore list and this item's seller is on it,
+            # just update the timestamp and skip (suppresses both Telegram and RSS)
+            elif (
+                db.get_ignored_sellers() != 0
+                and str(item.raw_data.get("user", {}).get("login", "")).lower()
+                in db.get_ignored_sellers()
+            ):
                 db.update_last_timestamp(query_id, item.raw_timestamp)
                 pass
             # Check if the item title contains any banwords

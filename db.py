@@ -299,6 +299,65 @@ def clear_allowlist():
             conn.close()
 
 
+def add_ignored_seller(seller):
+    conn = None
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO seller_ignore VALUES (?)", (seller,))
+        conn.commit()
+    except Exception:
+        print_exc()
+    finally:
+        if conn:
+            conn.close()
+
+
+def remove_ignored_seller(seller):
+    conn = None
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM seller_ignore WHERE seller=?", (seller,))
+        conn.commit()
+    except Exception:
+        print_exc()
+    finally:
+        if conn:
+            conn.close()
+
+
+def get_ignored_sellers():
+    conn = None
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM seller_ignore")
+        # Get list of sellers
+        sellers = [seller[0] for seller in cursor.fetchall()]
+        # Return 0 if there are no sellers in the ignore list
+        if not sellers:
+            return 0
+        return sellers
+    finally:
+        if conn:
+            conn.close()
+
+
+def clear_ignored_sellers():
+    conn = None
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM seller_ignore")
+        conn.commit()
+    except Exception:
+        print_exc()
+    finally:
+        if conn:
+            conn.close()
+
+
 def get_parameter(key):
     conn = None
     try:

@@ -463,6 +463,43 @@ def clear_allowlist():
     return redirect(url_for("allowlist"))
 
 
+@app.route("/ignored_sellers")
+def ignored_sellers():
+    sellers = db.get_ignored_sellers()
+    if sellers == 0:
+        sellers = []
+
+    return render_template("ignored_sellers.html", sellers=sellers)
+
+
+@app.route("/add_ignored_seller", methods=["POST"])
+def add_ignored_seller():
+    seller = request.form.get("seller", "").strip()
+    if seller:
+        message, seller_list = core.process_add_ignored_seller(seller)
+        flash(message, "success" if "added" in message else "warning")
+    else:
+        flash("No seller provided", "error")
+
+    return redirect(url_for("ignored_sellers"))
+
+
+@app.route("/remove_ignored_seller/<seller>", methods=["POST"])
+def remove_ignored_seller(seller):
+    message, seller_list = core.process_remove_ignored_seller(seller)
+    flash(message, "success")
+
+    return redirect(url_for("ignored_sellers"))
+
+
+@app.route("/clear_ignored_sellers", methods=["POST"])
+def clear_ignored_sellers():
+    db.clear_ignored_sellers()
+    flash("Ignore list cleared", "success")
+
+    return redirect(url_for("ignored_sellers"))
+
+
 @app.route("/logs")
 def logs():
     return render_template("logs.html")
