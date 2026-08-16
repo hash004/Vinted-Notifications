@@ -214,7 +214,11 @@
                                                           name="message_template"
                                                           rows="6">{{ params.message_template }}</textarea>
                                                 <small class="form-text text-muted">Template for notification messages.
-                                                    Available variables: {title}, {price}, {brand}, {image}</small>
+                                                    Available variables: {title}, {price}, {brand}, {image},
+                                                    {total} (item + Buyer Protection), {service_fee},
+                                                    {country}, {country_code}, {flag}, {city}.
+                                                    Note: using {country}, {country_code}, {flag} or {city} makes an
+                                                    extra API request per notified item.</small>
                                             </div>
                                         </div>
                                         <div class="col-md-12">
