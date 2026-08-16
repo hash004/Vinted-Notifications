@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Ignored Sellers - Vinted Notifications{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Ignored Sellers</h1>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                <i class="bi bi-plus-circle me-2 text-info"></i>
+                <h5 class="card-title mb-0">Add Seller</h5>
+            </div>
+            <div class="card-body">
+                <form action="/add_ignored_seller" method="post">
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label for="seller">Seller Username</label>
+                                <input type="text" class="form-control" id="seller" name="seller"
+                                       placeholder="coolseller92" required>
+                                <small class="form-text text-muted">Enter the seller's Vinted username (login) exactly as
+                                    shown on their profile. Matching is case-insensitive.</small>
+                            </div>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-center">
+                            <button type="submit" class="btn btn-primary w-100">Add Seller</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                <i class="bi bi-person-x me-2 text-info"></i>
+                <h5 class="card-title mb-0">Current Ignore List</h5>
+            </div>
+            <div class="card-body">
+                {% if sellers %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                        <tr>
+                            <th>Seller Username</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for seller in sellers %}
+                        <tr>
+                            <td>{{ seller }}</td>
+                            <td>
+                                <form action="/remove_ignored_seller/{{ seller }}" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-trash"></i> Remove
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-3">
+                    <button type="button" class="btn btn-danger" data-bs-toggle="modal"
+                            data-bs-target="#clearIgnoreListModal">
+                        <i class="bi bi-trash"></i> Clear Ignore List
+                    </button>
+
+                    <!-- Clear Ignore List Modal -->
+                    <div class="modal fade" id="clearIgnoreListModal" tabindex="-1"
+                         aria-labelledby="clearIgnoreListModalLabel" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="clearIgnoreListModalLabel">Confirm Clearing
+                                        Ignore List</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                            aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    Are you sure you want to clear the entire ignore list? Items from all sellers will be
+                                    shown again.
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel
+                                    </button>
+                                    <form action="/clear_ignored_sellers" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-danger">Clear Ignore List</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="alert alert-info show">
+                    <i class="bi bi-info-circle"></i> No sellers in the ignore list. Items from all sellers will be
+                    shown.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                <i class="bi bi-info-circle me-2 text-info"></i>
+                <h5 class="card-title mb-0">About the Seller Ignore List</h5>
+            </div>
+            <div class="card-body">
+                <p>The seller ignore list lets you suppress notifications from specific sellers. When a seller on this
+                    list posts an item, no Telegram or RSS notification is sent, even if the item matches one of your
+                    queries.</p>
+                <p>Sellers are matched by their Vinted username (login), case-insensitively. If a seller renames their
+                    account, you will need to add the new username.</p>
+                <p>If the ignore list is empty, items from all sellers will be shown.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

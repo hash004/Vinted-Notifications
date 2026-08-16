@@ -35,6 +35,12 @@ CREATE TABLE IF NOT EXISTS allowlist
     country TEXT
 );
 
+-- Seller ignore list table
+CREATE TABLE IF NOT EXISTS seller_ignore
+(
+    seller TEXT
+);
+
 -- Parameters table
 CREATE TABLE IF NOT EXISTS parameters
 (
