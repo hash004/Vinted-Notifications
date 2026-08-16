@@ -291,38 +291,99 @@ def process_remove_ignored_seller(seller):
     return "Seller removed.", db.get_ignored_sellers()
 
 
-def get_user_country(profile_id):
+def get_seller_location(profile_id):
     """
-    Get the country code for a Vinted user.
+    Get a Vinted seller's location: country name, ISO code, and city.
 
-    Makes an API request to retrieve the user's country code.
-    Handles rate limiting by trying an alternative endpoint.
+    Makes an API request to the shared Vinted user endpoint and handles rate
+    limiting by falling back to a lighter endpoint (which may not expose the
+    country name/city).
 
     Args:
         profile_id (str): The Vinted user's profile ID
 
     Returns:
-        str: The user's country code (2-letter ISO code) or "XX" if it can't be determined
+        dict: {"code": <2-letter ISO or "XX">, "name": <country name or "">,
+               "city": <city or "">}
     """
+    default = {"code": "XX", "name": "", "city": ""}
     # Users are shared between all Vinted platforms, so we can use whatever locale we want
     url = f"https://www.vinted.fr/api/v2/users/{profile_id}?localize=false"
     response = requester.get(url)
-    # That's a LOT of requests, so if we get a 429 we wait a bit before retrying once
+    # That's a LOT of requests, so if we get a 429 we switch to a lighter endpoint
     if response.status_code == 429:
         # In case of rate limit, we're switching the endpoint. This one is slower, but it doesn't RL as soon.
         # We're limiting the items per page to 1 to grab as little data as possible
         url = f"https://www.vinted.fr/api/v2/users/{profile_id}/items?page=1&per_page=1"
         response = requester.get(url)
         try:
-            user_country = response.json()["items"][0]["user"]["country_iso_code"]
-        except KeyError:
+            user = response.json()["items"][0]["user"]
+        except (KeyError, IndexError, ValueError):
             logger.warning(
-                "Couldn't get the country due to too many requests. Returning default value."
+                "Couldn't get the seller location due to too many requests. Returning default value."
             )
-            user_country = "XX"
+            return default
     else:
-        user_country = response.json()["user"]["country_iso_code"]
-    return user_country
+        try:
+            user = response.json()["user"]
+        except (KeyError, ValueError):
+            return default
+    return {
+        "code": user.get("country_iso_code") or "XX",
+        "name": user.get("country_title") or "",
+        "city": user.get("city") or "",
+    }
+
+
+def get_user_country(profile_id):
+    """
+    Get the country code (2-letter ISO) for a Vinted user, or "XX" if unknown.
+
+    Thin wrapper around get_seller_location, kept for the allowlist filter.
+
+    Args:
+        profile_id (str): The Vinted user's profile ID
+
+    Returns:
+        str: The user's country code (2-letter ISO code) or "XX"
+    """
+    return get_seller_location(profile_id)["code"]
+
+
+def format_price(price_obj):
+    """
+    Format a Vinted price dict ({"amount", "currency_code"}) as "amount CUR".
+
+    Args:
+        price_obj (dict): A Vinted price object, or None.
+
+    Returns:
+        str: e.g. "95.2 EUR", or "" if the price is missing.
+    """
+    if not price_obj:
+        return ""
+    amount = price_obj.get("amount")
+    if amount is None:
+        return ""
+    return f"{amount} {price_obj.get('currency_code', '')}".strip()
+
+
+def country_flag(iso_code):
+    """
+    Convert a 2-letter ISO country code to its flag emoji.
+
+    Args:
+        iso_code (str): A 2-letter ISO country code (e.g. "IE").
+
+    Returns:
+        str: The corresponding flag emoji (e.g. "🇮🇪"), or "" if invalid.
+    """
+    if not iso_code or len(iso_code) != 2 or not iso_code.isalpha():
+        return ""
+    if iso_code.upper() == "XX":
+        # "XX" is our "unknown" sentinel, not a real country
+        return ""
+    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in iso_code.upper())
 
 
 def process_items(queue):
@@ -400,11 +461,35 @@ def clear_item_queue(items_queue, new_items_queue):
             else:
                 # We create the message
                 message_template = db.get_parameter("message_template")
+
+                # These come straight from the search payload (no extra API call)
+                total = format_price(item.raw_data.get("total_item_price"))
+                service_fee = format_price(item.raw_data.get("service_fee"))
+
+                # Seller location needs an extra API request, so only fetch it
+                # when the template actually references a location variable.
+                country = country_code = flag = city = ""
+                if any(
+                    var in message_template
+                    for var in ("{country}", "{country_code}", "{flag}", "{city}")
+                ):
+                    location = get_seller_location(item.raw_data["user"]["id"])
+                    country = location["name"]
+                    country_code = location["code"]
+                    flag = country_flag(location["code"])
+                    city = location["city"]
+
                 content = message_template.format(
                     title=item.title,
                     price=str(item.price) + " " + item.currency,
                     brand=item.brand_title,
                     image=None if item.photo is None else item.photo,
+                    total=total,
+                    service_fee=service_fee,
+                    country=country,
+                    country_code=country_code,
+                    flag=flag,
+                    city=city,
                 )
                 # add the item to the queue
                 new_items_queue.put((content, item.url, "Open Vinted", None, None))
